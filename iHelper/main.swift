@@ -10,7 +10,7 @@ import os
 
 let logger = Logger(
     subsystem: "com.igaaa.iServiceManageAgent.helper",
-    category: "Default"
+    category: "XPC"
 )
 
 class ServiceDelegate: NSObject, NSXPCListenerDelegate {

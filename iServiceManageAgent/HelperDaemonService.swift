@@ -6,6 +6,7 @@
 //
 
 import ServiceManagement
+import os
 
 @MainActor
 protocol HelperDaemonManaging {
@@ -23,11 +24,23 @@ final class HelperDaemonService: HelperDaemonManaging {
     var status: SMAppService.Status { service.status }
 
     func register() throws {
-        try service.register()
+        do {
+            try service.register()
+            AppLog.daemon.info("Helper registration requested")
+        } catch {
+            AppLog.daemon.error("Helper registration failed: \(error.localizedDescription, privacy: .private)")
+            throw error
+        }
     }
 
     func unregister() throws {
-        try service.unregister()
+        do {
+            try service.unregister()
+            AppLog.daemon.info("Helper unregistered")
+        } catch {
+            AppLog.daemon.error("Helper unregistration failed: \(error.localizedDescription, privacy: .private)")
+            throw error
+        }
     }
 
     func openSettings() {

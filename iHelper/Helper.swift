@@ -7,13 +7,21 @@
 
 import Foundation
 import IOKit
+import os
+
+private let detailsLogger = Logger(
+    subsystem: "com.igaaa.iServiceManageAgent.helper",
+    category: "SystemDetails"
+)
 
 final class Helper: NSObject, HelperProtocol {
     @objc func requestSystemDetails(with reply: @escaping (Data?, String?) -> Void) {
+        detailsLogger.debug("Received system details request")
         do {
             let attributes = try FileManager.default.attributesOfFileSystem(forPath: "/")
             guard let total = attributes[.systemSize] as? NSNumber,
                   let free = attributes[.systemFreeSize] as? NSNumber else {
+                detailsLogger.error("Startup volume capacity is unavailable")
                 reply(nil, "Unable to read startup volume capacity.")
                 return
             }
@@ -29,6 +37,7 @@ final class Helper: NSObject, HelperProtocol {
             )
             reply(try JSONEncoder().encode(details), nil)
         } catch {
+            detailsLogger.error("System details request failed: \(error.localizedDescription, privacy: .private)")
             reply(nil, error.localizedDescription)
         }
     }
@@ -55,6 +64,7 @@ final class Helper: NSObject, HelperProtocol {
         do {
             try process.run()
         } catch {
+            detailsLogger.error("Unable to launch ps: \(error.localizedDescription, privacy: .private)")
             return nil
         }
         let data = output.fileHandleForReading.readDataToEndOfFile()

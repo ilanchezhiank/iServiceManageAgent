@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 protocol SystemDetailsProviding {
     func requestSystemDetails() async throws -> SystemDetails
@@ -33,8 +34,16 @@ final class HelperXPCService: SystemDetailsProviding {
     }
 
     func requestSystemDetails() async throws -> SystemDetails {
+        AppLog.xpc.debug("Requesting system details")
         let data = try await Self.requestData(machServiceName: machServiceName)
-        return try JSONDecoder().decode(SystemDetails.self, from: data)
+        do {
+            let details = try JSONDecoder().decode(SystemDetails.self, from: data)
+            AppLog.xpc.debug("System details decoded")
+            return details
+        } catch {
+            AppLog.xpc.error("System details decoding failed: \(error.localizedDescription, privacy: .private)")
+            throw error
+        }
     }
 
     private nonisolated static func requestData(machServiceName: String) async throws -> Data {
@@ -80,6 +89,9 @@ private nonisolated final class XPCCompletion: @unchecked Sendable {
         continuation = nil
         lock.unlock()
         guard let pending else { return }
+        if case .failure(let error) = result {
+            AppLog.xpc.error("Helper request failed: \(error.localizedDescription, privacy: .private)")
+        }
         connection.invalidate()
         pending.resume(with: result)
     }
