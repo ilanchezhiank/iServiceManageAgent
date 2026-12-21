@@ -11,6 +11,26 @@
     ],
   },
   "files": [
+    {
+      "kind": "folder",
+      "path": "Common",
+      "target-membership": [
+        "iHelper",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "iServiceManageAgent",
+          "inclusions": [
+            "HelperProtocol.swift",
+          ],
+        }, {
+          "target": "iServiceManageAgentTests",
+          "inclusions": [
+            "HelperProtocol.swift",
+          ],
+        },
+      ],
+    },
     { "kind": "folder", "path": "iServiceManageAgent", "target-membership": [ "iServiceManageAgent" ] },
     { "kind": "folder", "path": "iServiceManageAgentTests", "target-membership": [ "iServiceManageAgentTests" ] },
     { "kind": "folder", "path": "iServiceManageAgentUITests", "target-membership": [ "iServiceManageAgentUITests" ] },
@@ -22,11 +42,6 @@
       ],
       "membership-exceptions": [
         {
-          "target": "iServiceManageAgent",
-          "inclusions": [
-            "HelperProtocol.swift",
-          ],
-        }, {
           "build-phase": "iServiceManageAgent/copy/Copy Files",
           "inclusions": [
             "com.igaaa.iServiceManageAgent.helper.plist",
