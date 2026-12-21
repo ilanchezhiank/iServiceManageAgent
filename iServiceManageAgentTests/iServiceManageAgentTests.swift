@@ -1,4 +1,5 @@
 import ServiceManagement
+import Foundation
 import Testing
 @testable import iServiceManageAgent
 
@@ -20,8 +21,79 @@ private struct FakeDetailsService: SystemDetailsProviding {
     }
 }
 
+private nonisolated final class TestHelper: NSObject, HelperProtocol {
+    func requestSystemDetails(with reply: @escaping (SystemDetails?, String?) -> Void) {
+        reply(SystemDetails(
+            totalBytes: 100, usedBytes: 60, availableBytes: 40,
+            hardwareUUID: "test-uuid",
+            topCPUApplication: CPUApplication(name: "Test App", cpuPercent: 12.5)
+        ), nil)
+    }
+}
+
+private nonisolated final class TestListenerDelegate: NSObject, NSXPCListenerDelegate {
+    func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
+        connection.exportedInterface = NSXPCInterface(with: HelperProtocol.self)
+        connection.exportedObject = TestHelper()
+        connection.resume()
+        return true
+    }
+}
+
 @MainActor
 struct SystemMonitorViewModelTests {
+    @Test func secureCodingPreservesDetails() throws {
+        let original = SystemDetails(
+            totalBytes: .max, usedBytes: 60, availableBytes: 40,
+            hardwareUUID: nil,
+            topCPUApplication: CPUApplication(name: "Test App", cpuPercent: 12.5)
+        )
+        let data = try NSKeyedArchiver.archivedData(withRootObject: original, requiringSecureCoding: true)
+        let unarchived = try NSKeyedUnarchiver.unarchivedObject(ofClass: SystemDetails.self, from: data)
+        let decoded = try #require(unarchived)
+        #expect(decoded.totalBytes == original.totalBytes)
+        #expect(decoded.usedBytes == original.usedBytes)
+        #expect(decoded.availableBytes == original.availableBytes)
+        #expect(decoded.hardwareUUID == nil)
+        #expect(decoded.topCPUApplication?.name == "Test App")
+        #expect(decoded.topCPUApplication?.cpuPercent == 12.5)
+    }
+
+    @Test func typedXPCReply() async throws {
+        let delegate = TestListenerDelegate()
+        let listener = NSXPCListener.anonymous()
+        listener.delegate = delegate
+        listener.resume()
+        defer { listener.invalidate() }
+
+        let connection = NSXPCConnection(listenerEndpoint: listener.endpoint)
+        connection.remoteObjectInterface = NSXPCInterface(with: HelperProtocol.self)
+        connection.resume()
+        defer { connection.invalidate() }
+
+        let details: SystemDetails = try await withCheckedThrowingContinuation { continuation in
+            let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+                continuation.resume(throwing: error)
+            }
+            guard let helper = proxy as? HelperProtocol else {
+                continuation.resume(throwing: HelperXPCError.invalidProxy)
+                return
+            }
+            helper.requestSystemDetails { details, error in
+                if let details {
+                    continuation.resume(returning: details)
+                } else {
+                    continuation.resume(throwing: error.map(HelperXPCError.helper) ?? .emptyReply)
+                }
+            }
+        }
+        #expect(details.totalBytes == 100)
+        #expect(details.hardwareUUID == "test-uuid")
+        #expect(details.topCPUApplication?.name == "Test App")
+        #expect(details.topCPUApplication?.cpuPercent == 12.5)
+        withExtendedLifetime(delegate) {}
+    }
+
     @Test func registrationAndDetails() async {
         let daemon = FakeDaemon()
         let snapshot = SystemDetails(

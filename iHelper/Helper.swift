@@ -15,7 +15,7 @@ private let detailsLogger = Logger(
 )
 
 final class Helper: NSObject, HelperProtocol {
-    @objc func requestSystemDetails(with reply: @escaping (Data?, String?) -> Void) {
+    @objc func requestSystemDetails(with reply: @escaping (SystemDetails?, String?) -> Void) {
         detailsLogger.debug("Received system details request")
         do {
             let attributes = try FileManager.default.attributesOfFileSystem(forPath: "/")
@@ -35,7 +35,7 @@ final class Helper: NSObject, HelperProtocol {
                 hardwareUUID: hardwareUUID(),
                 topCPUApplication: topCPUApplication()
             )
-            reply(try JSONEncoder().encode(details), nil)
+            reply(details, nil)
         } catch {
             detailsLogger.error("System details request failed: \(error.localizedDescription, privacy: .private)")
             reply(nil, error.localizedDescription)

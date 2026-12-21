@@ -35,18 +35,12 @@ final class HelperXPCService: SystemDetailsProviding {
 
     func requestSystemDetails() async throws -> SystemDetails {
         AppLog.xpc.debug("Requesting system details")
-        let data = try await Self.requestData(machServiceName: machServiceName)
-        do {
-            let details = try JSONDecoder().decode(SystemDetails.self, from: data)
-            AppLog.xpc.debug("System details decoded")
-            return details
-        } catch {
-            AppLog.xpc.error("System details decoding failed: \(error.localizedDescription, privacy: .private)")
-            throw error
-        }
+        let details = try await Self.requestDetails(machServiceName: machServiceName)
+        AppLog.xpc.debug("System details received")
+        return details
     }
 
-    private nonisolated static func requestData(machServiceName: String) async throws -> Data {
+    private nonisolated static func requestDetails(machServiceName: String) async throws -> SystemDetails {
         try await withCheckedThrowingContinuation { continuation in
             let connection = NSXPCConnection(machServiceName: machServiceName, options: .privileged)
             connection.remoteObjectInterface = NSXPCInterface(with: HelperProtocol.self)
@@ -61,9 +55,9 @@ final class HelperXPCService: SystemDetailsProviding {
             }
 
             connection.resume()
-            helper.requestSystemDetails { data, error in
-                if let data {
-                    completion.finish(.success(data))
+            helper.requestSystemDetails { details, error in
+                if let details {
+                    completion.finish(.success(details))
                 } else {
                     completion.finish(.failure(error.map(HelperXPCError.helper) ?? .emptyReply))
                 }
@@ -76,14 +70,14 @@ final class HelperXPCService: SystemDetailsProviding {
 private nonisolated final class XPCCompletion: @unchecked Sendable {
     private let lock = NSLock()
     private let connection: NSXPCConnection
-    private var continuation: CheckedContinuation<Data, Error>?
+    private var continuation: CheckedContinuation<SystemDetails, Error>?
 
-    init(connection: NSXPCConnection, continuation: CheckedContinuation<Data, Error>) {
+    init(connection: NSXPCConnection, continuation: CheckedContinuation<SystemDetails, Error>) {
         self.connection = connection
         self.continuation = continuation
     }
 
-    func finish(_ result: Result<Data, Error>) {
+    func finish(_ result: Result<SystemDetails, Error>) {
         lock.lock()
         let pending = continuation
         continuation = nil
