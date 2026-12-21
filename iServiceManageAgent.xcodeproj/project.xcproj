@@ -23,11 +23,6 @@
           "inclusions": [
             "HelperProtocol.swift",
           ],
-        }, {
-          "target": "iServiceManageAgentTests",
-          "inclusions": [
-            "HelperProtocol.swift",
-          ],
         },
       ],
     },
